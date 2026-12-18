@@ -1,0 +1,63 @@
+import type { Component } from 'svelte';
+import type { HTMLInputTypeAttribute } from 'svelte/elements';
+import 'unplugin-icons/types/svelte';
+
+export interface Tab {
+  id: string;
+  title: string;
+  icon: Component;
+}
+
+export interface State {
+  code: string;
+  mermaid: string;
+  rough: boolean;
+  // All new options must be optional, as users would have old states saved
+  panZoom?: boolean;
+  grid?: boolean;
+  editorMode?: EditorMode;
+  pan?: { x: number; y: number };
+  zoom?: number;
+  loader?: LoaderConfig;
+}
+
+export interface ValidatedState extends State {
+  editorMode: EditorMode;
+  diagramType?: string;
+  error?: Error;
+  serialized: string;
+}
+
+export interface LoadingState {
+  loading: boolean;
+  message?: string;
+}
+export interface FileLoaderConfig {
+  codeURL: string;
+  configURL?: string;
+}
+export interface LoaderConfig {
+  type: 'files';
+  config: FileLoaderConfig;
+}
+export type HistoryType = 'auto' | 'manual' | 'loader';
+export type HistoryEntry = { id: string; state: State; time: number; url?: string } & (
+  | {
+      type: 'loader';
+      name: string;
+    }
+  | {
+      type: HistoryType;
+      name?: string;
+    }
+);
+
+export type EditorMode = 'code' | 'config';
+
+export type Optional<T, K extends keyof T> = Pick<Partial<T>, K> & Omit<T, K>;
+
+export type InputType = Exclude<HTMLInputTypeAttribute, 'file'>;
+
+export interface EditorProps {
+  onUpdate: (text: string) => void;
+}
