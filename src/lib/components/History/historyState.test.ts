@@ -1,15 +1,19 @@
 import type { HistoryEntry } from '#lib/types.js';
 import { defaultState, replaceInputState } from '#lib/util/state.svelte.js';
+import { createWorkspaceDb } from '#lib/util/workspaceDb.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addAutoEntry,
   addManualEntry,
   clearActive,
+  flushHistorySync,
   historyState,
+  initHistorySync,
   injectHistoryIDs,
   removeEntry,
   renameEntry,
   restoreEntries,
+  setHistoryDatabase,
   setLoaderEntries,
   setMode,
   startAutoSave,
@@ -25,7 +29,12 @@ const entriesFor = (mode: 'auto' | 'manual' | 'loader'): HistoryEntry[] => {
   return historyState.entries;
 };
 
-beforeEach(() => {
+let testDb = createWorkspaceDb({ indexedDB: null });
+
+beforeEach(async () => {
+  testDb = createWorkspaceDb({ indexedDB: null });
+  setHistoryDatabase(testDb);
+  window.localStorage.clear();
   // Reset every store through the public API so tests don't leak into each other.
   setMode('manual');
   clearActive();
@@ -33,6 +42,7 @@ beforeEach(() => {
   clearActive();
   setLoaderEntries([]);
   setMode('manual');
+  await flushHistorySync();
 });
 
 describe('stateKey', () => {
@@ -124,13 +134,17 @@ describe('addAutoEntry', () => {
     expect(entriesFor('auto')).toHaveLength(1);
   });
 
-  it('caps the auto store at 30 entries, dropping the oldest', () => {
-    for (let i = 0; i < 35; i++) {
+  it('keeps unlimited auto entries beyond the old 30-entry cap', async () => {
+    for (let i = 0; i < 45; i++) {
       addAutoEntry(codeState(`graph TD\n A-->B${i}`));
     }
     const entries = entriesFor('auto');
-    expect(entries).toHaveLength(30);
-    expect(entries[0].state.code).toBe('graph TD\n A-->B34');
+    expect(entries).toHaveLength(45);
+    expect(entries[0].state.code).toBe('graph TD\n A-->B44');
+    expect(entries[44].state.code).toBe('graph TD\n A-->B0');
+
+    await flushHistorySync();
+    expect(await testDb.listHistory('auto')).toHaveLength(45);
   });
 });
 
@@ -153,7 +167,7 @@ describe('historyState.entries', () => {
 });
 
 describe('removeEntry / clearActive', () => {
-  it('removes a single entry from the active store by id', () => {
+  it('removes a single entry from the active store by id', async () => {
     addManualEntry(codeState('graph TD\n A-->B'));
     addManualEntry(codeState('graph TD\n A-->C'));
     setMode('manual');
@@ -161,15 +175,23 @@ describe('removeEntry / clearActive', () => {
     removeEntry(target);
     expect(historyState.entries).toHaveLength(1);
     expect(historyState.entries.some((e) => e.id === target)).toBe(false);
+
+    await flushHistorySync();
+    expect(await testDb.getHistoryEntry(target)).toBeUndefined();
+    expect(await testDb.listHistory('manual')).toHaveLength(1);
   });
 
-  it('clears all entries in the active store only', () => {
+  it('clears all entries in the active store only', async () => {
     addManualEntry(codeState('graph TD\n A-->B'));
     addAutoEntry(codeState('graph TD\n A-->C'));
     setMode('manual');
     clearActive();
     expect(entriesFor('manual')).toHaveLength(0);
     expect(entriesFor('auto')).toHaveLength(1);
+
+    await flushHistorySync();
+    expect(await testDb.listHistory('manual')).toHaveLength(0);
+    expect(await testDb.listHistory('auto')).toHaveLength(1);
   });
 
   it('does nothing in loader mode', () => {
@@ -183,11 +205,15 @@ describe('removeEntry / clearActive', () => {
 });
 
 describe('renameEntry', () => {
-  it('renames an entry in the active (manual) store', () => {
+  it('renames an entry in the active (manual) store', async () => {
     addManualEntry(codeState('graph TD\n A-->B'));
     setMode('manual');
-    renameEntry(historyState.entries[0].id, 'my-custom-name');
+    const id = historyState.entries[0].id;
+    renameEntry(id, 'my-custom-name');
     expect(historyState.entries[0].name).toBe('my-custom-name');
+
+    await flushHistorySync();
+    expect((await testDb.getHistoryEntry(id))?.name).toBe('my-custom-name');
   });
 
   it('renames an entry in the auto store', () => {
@@ -295,7 +321,7 @@ describe('restoreEntries', () => {
   });
 });
 
-describe('injectHistoryIDs migration', () => {
+describe('injectHistoryIDs & IndexedDB sync migration', () => {
   it('adds ids to persisted entries that lack them', () => {
     window.localStorage.setItem(
       'manualHistoryStore',
@@ -316,6 +342,36 @@ describe('injectHistoryIDs migration', () => {
     expect(auto).toHaveLength(1);
     expect(manual.every(({ id }) => id !== undefined)).toBe(true);
     expect(auto.every(({ id }) => id !== undefined)).toBe(true);
+  });
+
+  it('hydrates from IndexedDB and migrates legacy localStorage entries idempotently', async () => {
+    await testDb.putHistoryEntry({
+      id: 'db-manual-1',
+      name: 'from-idb',
+      state: codeState('graph TD\n IDB-->Entry'),
+      time: 500,
+      type: 'manual'
+    });
+    window.localStorage.setItem(
+      'autoHistoryStore',
+      JSON.stringify([
+        {
+          name: 'legacy-auto',
+          state: codeState('graph TD\n Legacy-->Auto'),
+          time: 200,
+          type: 'auto'
+        }
+      ])
+    );
+
+    await initHistorySync(testDb);
+    // Calling a second time must not duplicate migrated entries.
+    await initHistorySync(testDb);
+
+    expect(entriesFor('manual').map((e) => e.id)).toEqual(['db-manual-1']);
+    expect(entriesFor('auto')).toHaveLength(1);
+    expect(entriesFor('auto')[0].state.code).toBe('graph TD\n Legacy-->Auto');
+    expect(await testDb.listHistory()).toHaveLength(2);
   });
 });
 

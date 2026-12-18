@@ -1,6 +1,12 @@
 import type { MermaidConfig } from 'mermaid';
 import { describe, expect, it } from 'vitest';
-import { findUnsafeConfigPaths, silentlySanitizeConfig, stripConfigPaths } from './sanitize';
+import {
+  findUnsafeConfigPaths,
+  sanitizeLocalConfig,
+  silentlySanitizeConfig,
+  stripConfigPaths,
+  stripUnsafeLocalConfig
+} from './sanitize';
 
 describe('findUnsafeConfigPaths', () => {
   it('should flag secure keys that differ from the mermaid default', () => {
@@ -34,6 +40,23 @@ describe('findUnsafeConfigPaths', () => {
 
   it('should return no paths for a harmless config', () => {
     expect(findUnsafeConfigPaths({ theme: 'forest' })).toEqual([]);
+  });
+
+  it('flags limits in shared URLs but allows them in local edit mode', () => {
+    const config = {
+      limits: { maxEdges: 100_000, maxNodes: 100_000, maxSourceLength: 10_000_000 },
+      maxEdges: 100_000,
+      maxTextSize: 10_000_000,
+      themeVariables: { primaryColor: '#10b981' }
+    } as MermaidConfig;
+
+    expect(findUnsafeConfigPaths(config)).toEqual([
+      ['maxTextSize'],
+      ['maxEdges'],
+      ['limits'],
+      ['limits', 'maxEdges']
+    ]);
+    expect(findUnsafeConfigPaths(config, { local: true })).toEqual([]);
   });
 });
 
@@ -79,5 +102,37 @@ describe('silentlySanitizeConfig', () => {
 
   it('should return an empty config for undefined', () => {
     expect(silentlySanitizeConfig(undefined)).toEqual({});
+  });
+});
+
+describe('sanitizeLocalConfig', () => {
+  it('allows local limits and themeVariables while stripping XSS and prototype pollution', () => {
+    const raw = JSON.stringify({
+      __proto__: { polluted: true },
+      limits: { maxEdges: 100_000, maxNodes: 100_000, maxSourceLength: 10_000_000 },
+      maxTextSize: 10_000_000,
+      securityLevel: 'loose',
+      theme: 'kappa',
+      themeVariables: {
+        badVar: '<img src=x onerror=alert(1)>',
+        fontFamily: '"Recursive Variable", sans-serif',
+        lineColor: '#059669',
+        primaryColor: '#dcf2e4'
+      }
+    });
+
+    const sanitized = sanitizeLocalConfig(raw) as Record<string, unknown>;
+    expect(sanitized).toEqual({
+      limits: { maxEdges: 100_000, maxNodes: 100_000, maxSourceLength: 10_000_000 },
+      maxTextSize: 10_000_000,
+      theme: 'kappa',
+      themeVariables: {
+        fontFamily: '"Recursive Variable", sans-serif',
+        lineColor: '#059669',
+        primaryColor: '#dcf2e4'
+      }
+    });
+    expect(Object.hasOwn(sanitized, '__proto__')).toBe(false);
+    expect(JSON.parse(stripUnsafeLocalConfig(raw))).toEqual(sanitized);
   });
 });

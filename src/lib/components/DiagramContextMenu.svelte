@@ -2,10 +2,14 @@
   import { TID } from '#lib/constants.js';
   import {
     copyPNG,
+    downloadHTML,
     downloadMMD,
+    downloadMarkdown,
     downloadPNG,
     downloadSVG,
-    isClipboardAvailable
+    getMarkdownSnippet,
+    isClipboardAvailable,
+    printDiagram
   } from '#lib/util/export.js';
   import { notify } from '#lib/util/notify.js';
   import type { PanZoomState } from '#lib/util/panZoom.js';
@@ -17,6 +21,8 @@
   import CodeIcon from '~icons/custom/code';
   import FindIcon from '~icons/material-symbols/manage-search-rounded';
   import CopyIcon from '~icons/material-symbols/content-copy-outline-rounded';
+  import HTMLFileIcon from '~icons/material-symbols/html-rounded';
+  import PrintIcon from '~icons/material-symbols/print-outline-rounded';
   import MMDFileIcon from '~icons/hugeicons/file-code';
   import PNGFileIcon from '~icons/hugeicons/png-01';
   import SVGFileIcon from '~icons/hugeicons/svg-01';
@@ -115,6 +121,13 @@
           label: 'Mermaid Code',
           success: 'Mermaid code copied to clipboard',
           testId: TID.contextMenuCopyCode
+        },
+        {
+          action: () => copyToClipboard(getMarkdownSnippet()),
+          icon: CopyIcon,
+          label: 'Markdown Snippet',
+          success: 'Markdown snippet copied to clipboard',
+          testId: 'context-menu-copy-markdown'
         }
       ]
     },
@@ -129,22 +142,41 @@
           testId: TID.contextMenuDownloadPNG
         },
         {
-          action: downloadMMD,
-          icon: MMDFileIcon,
-          label: 'MMD',
-          testId: TID.contextMenuDownloadMMD
-        },
-        {
           action: downloadSVG,
           disabled: hasError,
           icon: SVGFileIcon,
           label: 'SVG',
           testId: TID.contextMenuDownloadSVG
+        },
+        {
+          action: () => downloadHTML(),
+          disabled: hasError,
+          icon: HTMLFileIcon,
+          label: 'Standalone HTML',
+          testId: TID.contextMenuDownloadHTML
+        },
+        {
+          action: () => downloadMarkdown(),
+          icon: MMDFileIcon,
+          label: 'Markdown (.md)',
+          testId: 'context-menu-download-markdown'
+        },
+        {
+          action: downloadMMD,
+          icon: MMDFileIcon,
+          label: 'MMD',
+          testId: TID.contextMenuDownloadMMD
         }
       ]
     },
     {
       items: [
+        {
+          action: printDiagram,
+          icon: PrintIcon,
+          label: 'Print / PDF',
+          testId: 'context-menu-print'
+        },
         {
           action: () => panZoomState.reset(),
           icon: ResetIcon,

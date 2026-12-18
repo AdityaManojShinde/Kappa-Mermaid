@@ -1,6 +1,11 @@
 import type { MermaidConfig } from 'mermaid';
 import { Svg2Roughjs } from 'svg2roughjs';
-import { render as renderDiagram } from './mermaid';
+import { KAPPA_THEME_NAMES, resolveKappaThemeConfig } from './kappaThemes';
+import { registerCustomThemePreset, render as renderDiagram } from './mermaid';
+
+for (const themeName of KAPPA_THEME_NAMES) {
+  registerCustomThemePreset(themeName, resolveKappaThemeConfig);
+}
 
 export interface PlacedDiagram {
   diagramType?: string;

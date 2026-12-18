@@ -126,17 +126,28 @@ const pie = 'pie\n  "A": 1\n  "B": 2';
 const slow = { timeout: 15_000 };
 
 describe('managed theme', () => {
-  it("sets mermaid's default theme once the code validates", slow, async () => {
+  it("sets kappa's default theme once the code validates", slow, async () => {
     toggleDarkTheme(false);
     updateConfig('{}');
     updateCode(flowchart);
-    await waitForTheme('default');
-    expect(readStoredState().mermaid).toBe('{\n  "theme": "default"\n}');
+    await waitForTheme('kappa');
+    expect(readStoredState().mermaid).toBe('{\n  "theme": "kappa"\n}');
   });
 
-  it('uses the dark theme in dark mode and switches back', slow, async () => {
+  it('uses the kappa-dark theme in dark mode and switches back', slow, async () => {
     updateConfig('{}');
     updateCode(flowchart);
+    toggleDarkTheme(true);
+    await waitForTheme('kappa-dark');
+    toggleDarkTheme(false);
+    await waitForTheme('kappa');
+  });
+
+  it('keeps default/dark themes synced when selected explicitly', slow, async () => {
+    toggleDarkTheme(false);
+    updateCode(flowchart);
+    updateConfig('{\n  "theme": "default"\n}');
+    await settled();
     toggleDarkTheme(true);
     await waitForTheme('dark');
     toggleDarkTheme(false);
@@ -165,8 +176,8 @@ describe('managed theme', () => {
     toggleDarkTheme(false);
     updateCode(flowchart);
     updateConfig('{\n  "look": "classic"\n}');
-    await waitForTheme('default');
-    expect(JSON.parse(inputState.mermaid)).toEqual({ look: 'classic', theme: 'default' });
+    await waitForTheme('kappa');
+    expect(JSON.parse(inputState.mermaid)).toEqual({ look: 'classic', theme: 'kappa' });
   });
 
   it('does nothing while the config is not valid JSON', slow, async () => {
@@ -285,7 +296,7 @@ describe('waitForRender / markRenderSettled', () => {
     });
 
     // Wait for the pie diagram validation to trigger the managed-theme update.
-    await waitForTheme('default');
+    await waitForTheme('kappa');
     const themedVersion = validatedState.version;
     // Settling the pre-theme version must not resolve waitForRender prematurely.
     markRenderSettled(themedVersion - 1);

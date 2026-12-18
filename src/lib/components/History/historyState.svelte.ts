@@ -1,14 +1,37 @@
 import type { HistoryEntry, HistoryType, Optional, State } from '#lib/types.js';
-import { persisted, readJSON, type Persisted } from '#lib/util/persist.svelte.js';
+import { persisted, readJSON, writeJSON, type Persisted } from '#lib/util/persist.svelte.js';
 import { inputState } from '#lib/util/state.svelte.js';
+import { workspaceDb, type WorkspaceDatabase } from '#lib/util/workspaceDb.js';
 import { generateSlug } from 'random-word-slugs';
 import { v4 as uuidV4 } from 'uuid';
 
-const MAX_AUTO_HISTORY_LENGTH = 30;
+const AUTO_HISTORY_KEY = 'autoHistoryStore';
+const MANUAL_HISTORY_KEY = 'manualHistoryStore';
 const AUTO_SAVE_INTERVAL = 60_000;
 
-const auto = persisted<HistoryEntry[]>('autoHistoryStore', []);
-const manual = persisted<HistoryEntry[]>('manualHistoryStore', []);
+const safeWriteJSON = (key: string, value: unknown): void => {
+  try {
+    writeJSON(key, value);
+  } catch {
+    // Ignore localStorage QuotaExceededError; IndexedDB holds full uncapped history.
+  }
+};
+
+const createSyncedSlot = (key: string): Persisted<HistoryEntry[]> => {
+  let value = $state.raw<HistoryEntry[]>(readJSON<HistoryEntry[]>(key, []));
+  return {
+    get value() {
+      return value;
+    },
+    set value(next: HistoryEntry[]) {
+      value = next;
+      safeWriteJSON(key, next);
+    }
+  };
+};
+
+const auto = createSyncedSlot(AUTO_HISTORY_KEY);
+const manual = createSyncedSlot(MANUAL_HISTORY_KEY);
 const mode = persisted<HistoryType>('autoHistoryMode', 'manual');
 let loader = $state<HistoryEntry[]>([]);
 
@@ -16,6 +39,27 @@ let loader = $state<HistoryEntry[]>([]);
 if (mode.value === 'loader') {
   mode.value = 'manual';
 }
+
+// Serialize IndexedDB mutations so rapid synchronous calls (e.g. add -> clear) execute in FIFO order.
+let dbSyncQueue: Promise<void> = Promise.resolve();
+let activeDb: WorkspaceDatabase = workspaceDb;
+
+const enqueueDbSync = (task: (db: WorkspaceDatabase) => Promise<void>): void => {
+  const targetDb = activeDb;
+  dbSyncQueue = dbSyncQueue
+    .then(() => task(targetDb))
+    .catch((error) => {
+      console.error('Failed to sync history to workspaceDb', error);
+    });
+};
+
+/** Waits for all pending IndexedDB history writes to settle. */
+export const flushHistorySync = (): Promise<void> => dbSyncQueue;
+
+/** Allows tests to bind an isolated WorkspaceDatabase instance. */
+export const setHistoryDatabase = (db: WorkspaceDatabase): void => {
+  activeDb = db;
+};
 
 // The persisted slot backing a mode; loader is in-memory and has no slot.
 const slotFor = (m: HistoryType): Persisted<HistoryEntry[]> | null => {
@@ -62,26 +106,27 @@ const createEntry = (state: State, type: 'auto' | 'manual'): HistoryEntry => ({
 });
 
 // Returns true if added, false if it duplicated the most recent entry.
+// Auto and manual history are both uncapped in Kappa and synced to IndexedDB.
 const addEntry = (
   slot: Persisted<HistoryEntry[]>,
   state: State,
-  type: 'auto' | 'manual',
-  maxLength?: number
+  type: 'auto' | 'manual'
 ): boolean => {
   const entries = slot.value;
   if (entries.length > 0 && stateKey(entries[0].state) === stateKey(state)) {
     return false;
   }
-  const trimmed =
-    maxLength && entries.length >= maxLength ? entries.slice(0, maxLength - 1) : entries;
-  slot.value = [createEntry(state, type), ...trimmed];
+  const entry = createEntry(state, type);
+  slot.value = [entry, ...entries];
+  enqueueDbSync(async (db) => {
+    await db.putHistoryEntry(entry);
+  });
   return true;
 };
 
 export const addManualEntry = (state: State): boolean => addEntry(manual, state, 'manual');
 
-export const addAutoEntry = (state: State): boolean =>
-  addEntry(auto, state, 'auto', MAX_AUTO_HISTORY_LENGTH);
+export const addAutoEntry = (state: State): boolean => addEntry(auto, state, 'auto');
 
 // Replaces the in-memory revisions, assigning ids.
 export const setLoaderEntries = (entries: Optional<HistoryEntry, 'id'>[]): void => {
@@ -96,6 +141,7 @@ export const removeEntry = (id: string): void => {
     return;
   }
   slot.value = slot.value.filter((entry) => entry.id !== id);
+  enqueueDbSync((db) => db.deleteHistoryEntry(id));
 };
 
 export const renameEntry = (id: string, name: string): void => {
@@ -104,24 +150,39 @@ export const renameEntry = (id: string, name: string): void => {
   if (!trimmed || !slot) {
     return;
   }
-  slot.value = slot.value.map((entry) => (entry.id === id ? { ...entry, name: trimmed } : entry));
+  let updatedEntry: HistoryEntry | undefined;
+  slot.value = slot.value.map((entry) => {
+    if (entry.id === id) {
+      updatedEntry = { ...entry, name: trimmed };
+      return updatedEntry;
+    }
+    return entry;
+  });
+  if (updatedEntry) {
+    const toPersist = updatedEntry;
+    enqueueDbSync(async (db) => {
+      await db.putHistoryEntry(toPersist);
+    });
+  }
 };
 
 export const clearActive = (): void => {
-  const slot = slotFor(mode.value);
+  const activeMode = mode.value;
+  const slot = slotFor(activeMode);
   if (!slot) {
     return;
   }
   slot.value = [];
+  enqueueDbSync((db) => db.clearHistory(activeMode));
 };
 
 const validateEntry = (entry: HistoryEntry): boolean =>
   Boolean(entry && entry.type && entry.state) && Number.isFinite(entry.time);
 
 export interface RestoreResult {
-  restored: number;
-  invalid: number;
   duplicates: number;
+  invalid: number;
+  restored: number;
 }
 
 // Routes each uploaded entry to the store matching its own type, skipping ids
@@ -130,6 +191,7 @@ export const restoreEntries = (data: HistoryEntry[]): RestoreResult => {
   const valid = data.filter((entry) => validateEntry(entry));
   const invalid = data.length - valid.length;
   let restored = 0;
+  const allFresh: HistoryEntry[] = [];
 
   const slots: [HistoryType, Persisted<HistoryEntry[]>][] = [
     ['auto', auto],
@@ -140,24 +202,80 @@ export const restoreEntries = (data: HistoryEntry[]): RestoreResult => {
     if (incoming.length === 0) {
       continue;
     }
-    const existingIDs = slot.value.map(({ id }) => id);
-    const fresh = incoming.filter(({ id }) => !existingIDs.includes(id));
+    const existingIDs = Object.create(null) as Record<string, true>;
+    for (const entry of slot.value) {
+      existingIDs[entry.id] = true;
+    }
+    const fresh = incoming.filter(({ id }) => !existingIDs[id]);
     restored += fresh.length;
+    allFresh.push(...fresh);
     slot.value = [...slot.value, ...fresh].sort((a, b) => b.time - a.time);
   }
 
+  if (allFresh.length > 0) {
+    enqueueDbSync((db) => db.putHistoryEntries(allFresh));
+  }
+
   const duplicates = valid.length - restored;
-  return { restored, invalid, duplicates };
+  return { duplicates, invalid, restored };
 };
 
-const setIDs = (entries: HistoryEntry[]): HistoryEntry[] =>
-  entries.map((entry) => (entry.id ? entry : { ...entry, id: uuidV4() }));
+const setIDs = (entries: HistoryEntry[], fallbackType?: 'auto' | 'manual'): HistoryEntry[] =>
+  entries.map((entry) => ({
+    ...entry,
+    ...(fallbackType && !entry.type ? { type: fallbackType } : {}),
+    id: entry.id || uuidV4()
+  }));
 
 // One-time migration: re-reads localStorage so entries written by an older
-// version get ids, then persists and updates the reactive state.
+// version get ids, then persists and updates the reactive state + IndexedDB.
 export const injectHistoryIDs = (): void => {
-  auto.value = setIDs(readJSON<HistoryEntry[]>('autoHistoryStore', []));
-  manual.value = setIDs(readJSON<HistoryEntry[]>('manualHistoryStore', []));
+  const nextAuto = setIDs(readJSON<HistoryEntry[]>(AUTO_HISTORY_KEY, []), 'auto');
+  const nextManual = setIDs(readJSON<HistoryEntry[]>(MANUAL_HISTORY_KEY, []), 'manual');
+  auto.value = nextAuto;
+  manual.value = nextManual;
+  const combined = [...nextAuto, ...nextManual];
+  if (combined.length > 0) {
+    enqueueDbSync((db) => db.putHistoryEntries(combined));
+  }
+};
+
+/**
+ * Hydrates reactive history state from IndexedDB and idempotently migrates
+ * any legacy `localStorage` entries (`autoHistoryStore` / `manualHistoryStore`)
+ * into IndexedDB without duplicating existing IDs.
+ */
+export const initHistorySync = async (db: WorkspaceDatabase = activeDb): Promise<void> => {
+  activeDb = db;
+  await flushHistorySync();
+
+  const dbEntries = await db.listHistory();
+  const dbIds = Object.create(null) as Record<string, true>;
+  for (const entry of dbEntries) {
+    dbIds[entry.id] = true;
+  }
+
+  const legacyAuto = setIDs(readJSON<HistoryEntry[]>(AUTO_HISTORY_KEY, []), 'auto');
+  const legacyManual = setIDs(readJSON<HistoryEntry[]>(MANUAL_HISTORY_KEY, []), 'manual');
+  const missingFromDb = [...legacyAuto, ...legacyManual].filter(
+    (entry) => validateEntry(entry) && !dbIds[entry.id]
+  );
+
+  if (missingFromDb.length > 0) {
+    await db.putHistoryEntries(missingFromDb);
+  }
+
+  const merged = [...dbEntries, ...missingFromDb].sort((a, b) => b.time - a.time);
+  const seenIds = Object.create(null) as Record<string, true>;
+  const allEntries: HistoryEntry[] = [];
+  for (const entry of merged) {
+    if (!seenIds[entry.id]) {
+      seenIds[entry.id] = true;
+      allEntries.push(entry);
+    }
+  }
+  auto.value = allEntries.filter((entry) => entry.type === 'auto');
+  manual.value = allEntries.filter((entry) => entry.type === 'manual');
 };
 
 let autoSaveTimer: ReturnType<typeof setInterval> | undefined;

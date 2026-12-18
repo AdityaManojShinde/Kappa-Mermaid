@@ -1,18 +1,25 @@
 {
-	"short_name": "Mermaid",
-	"name": "Mermaid Live Editor",
-	"icons": [
-		{
-			"src": "/favicon.png",
-			"type": "image/png",
-			"sizes": "512x512"
-		}
-	],
-	"start_url": "/edit",
-	"background_color": "#ff3670",
-	"display": "standalone",
-	"scope": "/edit",
-	"theme_color": "#ff3670",
-	"description": "FlowChart & Diagrams Editor.",
-	"orientation": "natural"
+  "short_name": "Kappa",
+  "name": "Kappa — Offline Mermaid Studio",
+  "icons": [
+    {
+      "src": "/pwa-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/edit",
+  "background_color": "#0b1410",
+  "display": "standalone",
+  "scope": "/",
+  "theme_color": "#059669",
+  "description": "100% offline, unrestricted, open-source Mermaid v13 diagramming studio.",
+  "orientation": "natural"
 }

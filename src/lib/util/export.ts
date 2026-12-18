@@ -1,4 +1,5 @@
-import { triggerDownload } from '#lib/util/browserFile.js';
+import { downloadBlob, triggerDownload } from '#lib/util/browserFile.js';
+import { buildStandaloneHtml } from '#lib/util/standaloneHtml.js';
 import {
   inputState,
   updateCodeStore,
@@ -9,14 +10,24 @@ import dayjs from 'dayjs';
 import { toBase64 } from 'js-base64';
 
 export type ImageSizeMode = 'auto' | 'width' | 'height';
+export type AsciiCharset = 'ascii' | 'unicode';
 export interface ImageSize {
   mode: ImageSizeMode;
   size: number;
+  transparent?: boolean;
 }
 type Exporter = (context: CanvasRenderingContext2D, image: HTMLImageElement) => () => void;
 
 const getFileName = (extension: string) =>
   `mermaid-diagram-${dayjs().format('YYYY-MM-DD-HHmmss')}.${extension}`;
+
+const saveTextFile = (filename: string, content: string, mimeType: string): void => {
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    downloadBlob(filename, new Blob([content], { type: mimeType }));
+    return;
+  }
+  triggerDownload(filename, `data:${mimeType},${encodeURIComponent(content)}`);
+};
 
 /**
  * Fix text clipping in exported SVG for hand-drawn (rough) mode.
@@ -49,15 +60,27 @@ const fixForeignObjectClipping = (svg: HTMLElement) => {
 };
 
 const getSvgElement = () => {
-  const svgElement = document.querySelector('#container svg')?.cloneNode(true) as HTMLElement;
+  const svgElement = document.querySelector('#container svg')?.cloneNode(true) as
+    HTMLElement | undefined;
+  if (!svgElement) {
+    throw new Error('svg not found');
+  }
   // Editor-only selection is transient, even when the source is included in the SVG.
   for (const el of svgElement.querySelectorAll('[data-source-highlight]'))
     el.removeAttribute('data-source-highlight');
+  if (!svgElement.getAttribute('xmlns')) {
+    svgElement.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  }
   svgElement.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
   return svgElement;
 };
 
-const getBase64SVG = (svg?: HTMLElement, width?: number, height?: number): string => {
+const getBase64SVG = (
+  svg?: HTMLElement,
+  width?: number,
+  height?: number,
+  transparent = false
+): string => {
   if (svg) {
     // Prevents the SVG size of the interface from being changed
     svg = svg.cloneNode(true) as HTMLElement;
@@ -78,9 +101,9 @@ const getBase64SVG = (svg?: HTMLElement, width?: number, height?: number): strin
     fixForeignObjectClipping(svg);
   }
 
-  svg.style.backgroundColor = window
-    .getComputedStyle(document.body)
-    .getPropertyValue('--background');
+  svg.style.backgroundColor = transparent
+    ? 'transparent'
+    : window.getComputedStyle(document.body).getPropertyValue('--background');
 
   const svgString = svg.outerHTML
     .replaceAll('<br>', '<br/>')
@@ -90,7 +113,7 @@ const getBase64SVG = (svg?: HTMLElement, width?: number, height?: number): strin
 ${svgString}`);
 };
 
-const exportImage = async (exporter: Exporter, { mode, size }: ImageSize) => {
+const exportImage = async (exporter: Exporter, { mode, size, transparent = false }: ImageSize) => {
   updateCodeStore({ panZoom: false });
   try {
     await waitForRender();
@@ -128,8 +151,12 @@ const exportImage = async (exporter: Exporter, { mode, size }: ImageSize) => {
       throw new Error('context not found');
     }
 
-    context.fillStyle = window.getComputedStyle(document.body).getPropertyValue('--background');
-    context.fillRect(0, 0, canvas.width, canvas.height);
+    if (transparent) {
+      context.clearRect(0, 0, canvas.width, canvas.height);
+    } else {
+      context.fillStyle = window.getComputedStyle(document.body).getPropertyValue('--background');
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    }
 
     const restorePanZoom = () => {
       if (!inputState.panZoom) {
@@ -143,7 +170,7 @@ const exportImage = async (exporter: Exporter, { mode, size }: ImageSize) => {
       restorePanZoom();
     });
     image.addEventListener('error', restorePanZoom);
-    image.src = `data:image/svg+xml;base64,${getBase64SVG(svg, canvas.width, canvas.height)}`;
+    image.src = `data:image/svg+xml;base64,${getBase64SVG(svg, canvas.width, canvas.height, transparent)}`;
     // Fallback to set panZoom to true after 2 seconds
     // This is a workaround for the case when the image is not loaded
     setTimeout(restorePanZoom, 2000);
@@ -203,6 +230,59 @@ export const downloadMMD = () => {
   );
 };
 
-export const downloadSVG = () => {
-  triggerDownload(getFileName('svg'), `data:image/svg+xml;base64,${getBase64SVG()}`);
+export const downloadSVG = (options?: { transparent?: boolean }) => {
+  triggerDownload(
+    getFileName('svg'),
+    `data:image/svg+xml;base64,${getBase64SVG(undefined, undefined, undefined, options?.transparent ?? false)}`
+  );
+};
+
+/**
+ * Formats the current diagram source as a fenced Markdown Mermaid snippet,
+ * automatically choosing a longer fence when the diagram contains backticks.
+ */
+export const getMarkdownSnippet = (code = inputState.code): string => {
+  const normalized = code.replaceAll('\r\n', '\n').replace(/\n$/, '');
+  const fence = normalized.includes('```') ? '````' : '```';
+  return `${fence}mermaid\n${normalized}\n${fence}`;
+};
+
+/** Downloads the current diagram wrapped in a Markdown file. */
+export const downloadMarkdown = (title?: string): void => {
+  const trimmedTitle = title?.trim();
+  const snippet = getMarkdownSnippet();
+  const markdown = trimmedTitle ? `# ${trimmedTitle}\n\n${snippet}\n` : `${snippet}\n`;
+  saveTextFile(getFileName('md'), markdown, 'text/markdown;charset=utf-8');
+};
+
+/** Downloads a self-contained offline HTML viewer embedding the rendered SVG and source. */
+export const downloadHTML = (title?: string): void => {
+  const svg = getSvgElement();
+  if (validatedState.current.rough) {
+    fixForeignObjectClipping(svg);
+  }
+  const svgMarkup = svg.outerHTML
+    .replaceAll('<br>', '<br/>')
+    .replaceAll(/<img([^>]*)>/g, (_m, g: string) => `<img ${g} />`);
+  const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+  const html = buildStandaloneHtml({
+    code: inputState.code,
+    svg: svgMarkup,
+    theme,
+    title
+  });
+  saveTextFile(getFileName('html'), html, 'text/html;charset=utf-8');
+};
+
+/** Downloads rendered ASCII or Unicode text diagram output as a `.txt` file. */
+export const downloadAsciiText = (text: string, charset: AsciiCharset = 'unicode'): void => {
+  const filename = `mermaid-diagram-${charset}-${dayjs().format('YYYY-MM-DD-HHmmss')}.txt`;
+  saveTextFile(filename, text, 'text/plain;charset=utf-8');
+};
+
+/** Opens the browser print dialog (styled via `@media print` for clean PDF/paper output). */
+export const printDiagram = (): void => {
+  if (typeof window !== 'undefined' && typeof window.print === 'function') {
+    window.print();
+  }
 };

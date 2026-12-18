@@ -10,57 +10,58 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+    border-color: var(--border, currentcolor);
   }
 }
 
 @layer base {
   :root {
-    --background: hsl(0 0% 100%);
-    --foreground: hsl(222.2 84% 4.9%);
-    --card: hsl(0 0% 100%);
-    --card-foreground: hsl(222.2 84% 4.9%);
-    --popover: hsl(0 0% 100%);
-    --popover-foreground: hsl(222.2 84% 4.9%);
-    --primary: hsl(240 10% 91%);
-    --primary-foreground: hsl(255 20% 15%);
-    --toggle-on: hsl(240 8% 84%);
-    --secondary: hsl(210 40% 96.1%);
-    --secondary-foreground: hsl(222.2 47.4% 11.2%);
-    --muted: hsl(228 24% 96%);
-    --muted-foreground: hsl(215.4 16.3% 46.9%);
-    --accent: hsl(340 100% 44%);
-    --accent-foreground: hsl(210 40% 98%);
-    --destructive: hsl(0 72.22% 50.59%);
-    --destructive-foreground: hsl(210 40% 98%);
-    --border: hsl(214.3 31.8% 91.4%);
-    --border-dark: hsl(214.3 31.8% 81.4%);
-    --input: hsl(214.3 31.8% 91.4%);
-    --ring: hsl(222.2 84% 4.9%);
+    --background: #f7fbf8;
+    --foreground: #0a1f15;
+    --card: #ffffff;
+    --card-foreground: #0a1f15;
+    --popover: #ffffff;
+    --popover-foreground: #0a1f15;
+    --primary: #dcf2e4;
+    --primary-foreground: #064e3b;
+    --toggle-on: #c5ebd4;
+    --secondary: #e6f2ea;
+    --secondary-foreground: #0f2e20;
+    --muted: #ebf4ee;
+    --muted-foreground: #456556;
+    --accent: #059669;
+    --accent-foreground: #ffffff;
+    --destructive: #dc2626;
+    --destructive-foreground: #ffffff;
+    --border: #d1e4d8;
+    --border-dark: #b4d3bf;
+    --input: #d1e4d8;
+    --ring: #10b981;
     --radius: 0.75rem;
   }
+
   .dark {
-    --background: hsl(222.2 84% 4.9%);
-    --foreground: hsl(210 40% 98%);
-    --card: hsl(222.2 84% 4.9%);
-    --card-foreground: hsl(210 40% 98%);
-    --popover: hsl(222.2 84% 4.9%);
-    --popover-foreground: hsl(210 40% 98%);
-    --primary: hsl(210 40% 30%);
-    --primary-foreground: hsl(222.2 47.4% 90%);
-    --toggle-on: hsl(210 40% 38%);
-    --secondary: hsl(217.2 32.6% 17.5%);
-    --secondary-foreground: hsl(210 40% 98%);
-    --muted: hsl(217.2 32.6% 17.5%);
-    --muted-foreground: hsl(215 20.2% 65.1%);
-    --accent: hsl(340 100% 44%);
-    --accent-foreground: hsl(210 40% 98%);
-    --destructive: hsl(0 62.8% 30.6%);
-    --destructive-foreground: hsl(210 40% 98%);
-    --border: hsl(217.2 32.6% 17.5%);
-    --border-dark: hsl(217.2 32.6% 27.5%);
-    --input: hsl(217.2 32.6% 17.5%);
-    --ring: hsl(212.7 26.8% 83.9%);
+    --background: #0b1410;
+    --foreground: #ecfdf5;
+    --card: #101d17;
+    --card-foreground: #ecfdf5;
+    --popover: #101d17;
+    --popover-foreground: #ecfdf5;
+    --primary: #163a2b;
+    --primary-foreground: #d1fae5;
+    --toggle-on: #1e4d39;
+    --secondary: #152820;
+    --secondary-foreground: #d1fae5;
+    --muted: #152820;
+    --muted-foreground: #8bb8a2;
+    --accent: #10b981;
+    --accent-foreground: #031a10;
+    --destructive: #b91c1c;
+    --destructive-foreground: #fef2f2;
+    --border: #1f3b2e;
+    --border-dark: #2c5241;
+    --input: #1f3b2e;
+    --ring: #34d399;
   }
 }
 
@@ -109,26 +110,98 @@ body {
 }
 
 .grid-bg-light {
-  background-size: 30px 30px;
-  background-image: radial-gradient(circle, #e4e4e48c 2px, #0000 2px);
+  background-size: 28px 28px;
+  background-image: radial-gradient(circle, #05966929 1.5px, #0000 1.5px);
 }
 
 .grid-bg-dark {
-  background-size: 30px 30px;
-  background-image: radial-gradient(circle, #46464646 2px, #0000 2px);
+  background-size: 28px 28px;
+  background-image: radial-gradient(circle, #34d39926 1.5px, #0000 1.5px);
 }
 
 /* Source navigation on /edit: the code range and diagram elements linked to each other. */
 .source-range {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border-radius: 2px;
 }
 
 #container [data-source-highlight] {
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 55%, transparent));
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent));
   cursor: pointer;
 }
 
 #container [data-source-highlight] > :is(rect, polygon, ellipse, path, line) {
   stroke: var(--accent);
   stroke-width: 2.5px;
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html,
+  body,
+  #svelte,
+  main {
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  #svelte,
+  main,
+  main > div,
+  main > div > div {
+    transform: none !important;
+  }
+
+  nav,
+  aside,
+  [data-pane-resizer],
+  [data-sonner-toaster],
+  .no-print {
+    display: none !important;
+  }
+
+  body :not(#view):not(#view *):not(#container):not(#container *) {
+    visibility: hidden !important;
+  }
+
+  #view,
+  #container,
+  #container * {
+    visibility: visible !important;
+  }
+
+  #view {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: #ffffff !important;
+    background-image: none !important;
+    opacity: 1 !important;
+  }
+
+  #container {
+    position: fixed !important;
+    inset: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: 100% !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  #container svg {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+  }
 }

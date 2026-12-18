@@ -4,7 +4,7 @@
   import { Input } from '#lib/components/ui/input/index.js';
   import { Switch } from '#lib/components/ui/switch/index.js';
   import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
-  import { MERMAID_LOOKS, MERMAID_THEMES, TID } from '#lib/constants.js';
+  import { KAPPA_THEMES, MERMAID_LOOKS, MERMAID_THEMES, TID } from '#lib/constants.js';
   import { isDarkTheme, type EmbedMode } from '#lib/util/embed.js';
   import { EMBED_IFRAME_SANDBOX, buildEmbedSnippets, buildEmbedUrls } from '#lib/util/embedCode.js';
   import { silentlySanitizeConfig } from '#lib/util/sanitize.js';
@@ -21,6 +21,8 @@
   import ShareIcon from '~icons/material-symbols/share';
   import CopyButton from './CopyButton.svelte';
   import CopyInput from './CopyInput.svelte';
+
+  const EMBED_THEMES = [...KAPPA_THEMES, ...MERMAID_THEMES] as const;
 
   // The address bar can lag behind the diagram while its hash update is debounced.
   const snapshotUrl = $derived(
@@ -107,7 +109,7 @@
           <Link class="size-4" /> Snapshot link
         </h2>
         <Dialog.Description>
-          This link captures the current version of your diagram.
+          This local offline link captures the current version of your diagram in the URL hash.
         </Dialog.Description>
         <CopyInput value={snapshotUrl} label="Copy link" inputLabel="Snapshot link" />
       </div>
@@ -142,7 +144,7 @@
           <select
             bind:value={theme}
             class="h-9 rounded-md border border-input bg-background px-2 capitalize shadow-sm">
-            {#each MERMAID_THEMES as themeName (themeName)}
+            {#each EMBED_THEMES as themeName (themeName)}
               <option value={themeName}>{themeName.replaceAll('-', ' ')}</option>
             {/each}
           </select>

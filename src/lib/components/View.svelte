@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AsciiPreview from '#lib/components/AsciiPreview.svelte';
   import DiagramCanvas from '#lib/components/DiagramCanvas.svelte';
   import type { State, ValidatedState } from '#lib/types.js';
   import { PanZoomState, type NormalizedViewport } from '#lib/util/panZoom.js';
@@ -15,6 +16,8 @@
   import { mode } from 'mode-watcher';
   import { onMount } from 'svelte';
 
+  export type PreviewMode = 'svg' | 'unicode' | 'ascii';
+
   interface RenderTrigger {
     livePreview: boolean;
     liveViewport?: NormalizedViewport;
@@ -27,6 +30,7 @@
     normalizedViewport,
     onDiagram,
     panZoomState = new PanZoomState(),
+    previewMode = 'svg',
     shouldShowGrid = true,
     updatePanZoomState = true
   }: {
@@ -34,6 +38,7 @@
     normalizedViewport?: NormalizedViewport;
     onDiagram?: (code: string, svg?: SVGSVGElement) => void;
     panZoomState?: PanZoomState;
+    previewMode?: PreviewMode;
     shouldShowGrid?: boolean;
     updatePanZoomState?: boolean;
   } = $props();
@@ -107,20 +112,24 @@
   });
 </script>
 
-<DiagramCanvas
-  code={currentState.code}
-  config={currentState.mermaid}
-  rough={currentState.rough}
-  dark={mode.current === 'dark'}
-  grid={shouldShowGrid}
-  dimmed={hasParseError || renderError}
-  paused={hasParseError}
-  renderKey={currentState.panZoom ?? true}
-  triggerKey={trigger}
-  onPlaced={handlePlaced}
-  onCodeChange={isLivePreview ? undefined : (nextCode) => updateCode(nextCode)}
-  onRenderStart={markRenderStarted}
-  onRenderEnd={markRenderEnded}
-  onSkipped={handleSkipped}
-  onError={handleError}
-  onSettled={handleSettled} />
+{#if previewMode === 'unicode' || previewMode === 'ascii'}
+  <AsciiPreview charset={previewMode} code={currentState.code} config={currentState.mermaid} />
+{:else}
+  <DiagramCanvas
+    code={currentState.code}
+    config={currentState.mermaid}
+    rough={currentState.rough}
+    dark={mode.current === 'dark'}
+    grid={shouldShowGrid}
+    dimmed={hasParseError || renderError}
+    paused={hasParseError}
+    renderKey={currentState.panZoom ?? true}
+    triggerKey={trigger}
+    onPlaced={handlePlaced}
+    onCodeChange={isLivePreview ? undefined : (nextCode) => updateCode(nextCode)}
+    onRenderStart={markRenderStarted}
+    onRenderEnd={markRenderEnded}
+    onSkipped={handleSkipped}
+    onError={handleError}
+    onSettled={handleSettled} />
+{/if}

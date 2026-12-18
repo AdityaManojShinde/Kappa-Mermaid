@@ -16,5 +16,5 @@
     "types": ["$app/types", "vitest/importMeta", "@playwright/test"]
   },
   "extends": "$app/tsconfig",
-  "exclude": ["static/embed.js"]
+  "exclude": ["static/embed.js", "src/service-worker"]
 }
