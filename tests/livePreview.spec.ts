@@ -57,8 +57,8 @@ test('keeps previews from two editor tabs independent', async ({ editPage }) => 
   );
 
   await editPage.typeInEditor('; B --> C[Only first updated]');
-  await expect(firstPreview.locator('#view')).toContainText('Only first updated');
-  await expect(secondPreview.locator('#view')).not.toContainText('Only first updated');
+  await expect(firstPreview.locator('#view')).toContainText(/Only first\s*updated/);
+  await expect(secondPreview.locator('#view')).not.toContainText(/Only first\s*updated/);
 });
 
 test('maps the presenter viewport into a differently sized preview', async ({ editPage }) => {

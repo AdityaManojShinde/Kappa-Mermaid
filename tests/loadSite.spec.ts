@@ -63,8 +63,8 @@ test.describe('Site Loads', () => {
     const parsedConfig = JSON.parse(parsedStore.mermaid) as Record<string, unknown>;
     expect(parsedConfig).toEqual({
       someOtherSetting: 'Test value',
-      // The editor fills in mermaid's default theme.
-      theme: 'default',
+      // The editor fills in Kappa's managed theme.
+      theme: 'kappa',
       themeVariables: {}
     });
     // should scrub unsafe securityLevel but keep other settings
@@ -108,7 +108,7 @@ test.describe('Site Loads', () => {
   test('should show troubleshooting steps if loading fails', async ({ editPage, page }) => {
     await editPage.start('/#/edit/eyJjb2RlIjoiZ3JhcGggVERcbiAg');
     await page.reload({ waitUntil: 'networkidle' });
-    await editPage.checkTextInView('Loading URL failed');
+    await editPage.checkTextInView(/Loading URL\s*failed/);
   });
 });
 

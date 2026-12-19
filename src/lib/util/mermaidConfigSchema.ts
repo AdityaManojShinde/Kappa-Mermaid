@@ -208,6 +208,9 @@ const buildTreeSectionSchema = (
   node: KeyTree,
   sectionDefaults?: Record<string, unknown>
 ): JsonSchemaObject => {
+  if (typeof node !== 'object' || node === null) {
+    return { additionalProperties: true, type: 'object' };
+  }
   const properties: Record<string, JsonSchemaObject> = {};
   for (const key of Object.keys(node).sort()) {
     const child = node[key];

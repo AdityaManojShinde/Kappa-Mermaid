@@ -20,7 +20,7 @@ export default defineConfig({
     viewport: { width: 1920, height: 1080 }
   },
   webServer: {
-    command: `bun run ${process.env.CI ? 'preview' : 'dev'}`,
+    command: `bun run ${process.env.KAPPA_E2E_DEV ? 'dev' : 'preview'}`,
     url: 'http://localhost:3000',
     reuseExistingServer: !process.env.CI
   },

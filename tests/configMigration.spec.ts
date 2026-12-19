@@ -41,16 +41,16 @@ const migrationVersion = (page: Page) =>
   );
 
 test.describe('Default theme config migration', () => {
-  test("replaces a legacy default-theme config with mermaid's default", async ({ page }) => {
+  test("replaces a legacy default-theme config with Kappa's managed theme", async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await seedLegacyInstall(page);
     await openEditor(page);
     await expect(page.locator('#view')).toContainText('Legacy');
     await expect.poll(() => migrationVersion(page)).toBe(2);
-    await expect.poll(() => storedConfig(page)).toBe('{\n  "theme": "default"\n}');
+    await expect.poll(() => storedConfig(page)).toBe('{\n  "theme": "kappa"\n}');
   });
 
-  test('uses the dark theme when the site is dark', async ({ page }) => {
+  test('uses the kappa-dark theme when the site is dark', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await seedLegacyInstall(page);
     await openEditor(page);
@@ -58,10 +58,10 @@ test.describe('Default theme config migration', () => {
     await expect.poll(() => migrationVersion(page)).toBe(2);
     await expect
       .poll(async () => JSON.parse((await storedConfig(page)) ?? '{}') as unknown)
-      .toEqual({ theme: 'dark' });
+      .toEqual({ theme: 'kappa-dark' });
   });
 
-  test("migrates a v12 redux-color stored config onto mermaid's v13 default once", async ({
+  test("migrates a v12 redux-color stored config onto Kappa's managed theme once", async ({
     page
   }) => {
     await page.emulateMedia({ colorScheme: 'light' });
@@ -76,6 +76,6 @@ test.describe('Default theme config migration', () => {
     await openEditor(page);
     await expect(page.locator('#view')).toContainText('Redux');
     await expect.poll(() => migrationVersion(page)).toBe(2);
-    await expect.poll(() => storedConfig(page)).toBe('{\n  "theme": "default"\n}');
+    await expect.poll(() => storedConfig(page)).toBe('{\n  "theme": "kappa"\n}');
   });
 });

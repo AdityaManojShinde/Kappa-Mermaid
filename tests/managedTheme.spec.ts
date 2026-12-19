@@ -18,28 +18,28 @@ test.describe('Managed theme', () => {
     await editPage.toggleSampleDiagrams();
   });
 
-  test("uses mermaid's default for every diagram type", async ({ editPage, page }) => {
+  test("uses Kappa's managed theme for every diagram type", async ({ editPage, page }) => {
     await editPage.loadSampleDiagram('Pie');
-    await expect.poll(() => storedTheme(page)).toBe('default');
+    await expect.poll(() => storedTheme(page)).toBe('kappa');
     await editPage.loadSampleDiagram('Flowchart');
-    await expect.poll(() => storedTheme(page)).toBe('default');
+    await expect.poll(() => storedTheme(page)).toBe('kappa');
   });
 
   test('switches to the dark variant with the site theme', async ({ editPage, page }) => {
     await editPage.loadSampleDiagram('Flowchart');
-    await expect.poll(() => storedTheme(page)).toBe('default');
+    await expect.poll(() => storedTheme(page)).toBe('kappa');
     await editPage.toggleTheme();
-    await expect.poll(() => storedTheme(page)).toBe('dark');
+    await expect.poll(() => storedTheme(page)).toBe('kappa-dark');
     await editPage.toggleTheme();
-    await expect.poll(() => storedTheme(page)).toBe('default');
+    await expect.poll(() => storedTheme(page)).toBe('kappa');
   });
 
   test('preserves redux-color when explicitly chosen in Config', async ({ editPage, page }) => {
-    await expect.poll(() => storedTheme(page)).toBe('default');
+    await expect.poll(() => storedTheme(page)).toBe('kappa');
     await editPage.setEditorMode('Config');
     const lines = page.locator('.monaco-editor .view-lines');
-    await expect(lines).toContainText('default');
-    await lines.getByText('"default"').dblclick();
+    await expect(lines).toContainText('kappa');
+    await lines.getByText('"kappa"').dblclick();
     await page.keyboard.type('redux-color');
     await expect.poll(() => storedTheme(page)).toBe('redux-color');
     await editPage.toggleTheme();

@@ -4,7 +4,12 @@ import { resolve } from '$app/paths';
 import { debounce } from 'lodash-es';
 import type { MermaidConfig } from 'mermaid';
 import { untrack } from 'svelte';
-import { KAPPA_THEME_NAMES, kappaVariantForMode, resolveKappaThemeConfig } from './kappaThemes';
+import {
+  isKappaThemeName,
+  KAPPA_THEME_NAMES,
+  kappaVariantForMode,
+  resolveKappaThemeConfig
+} from './kappaThemes';
 import {
   darkVariantOf,
   defaultTheme,
@@ -12,12 +17,12 @@ import {
   parse,
   registerCustomThemePreset
 } from './mermaid';
+import { readJSON, writeJSON } from './persist.svelte';
+import { formatJSON, serializeState } from './serde';
 
 for (const themeName of KAPPA_THEME_NAMES) {
   registerCustomThemePreset(themeName, resolveKappaThemeConfig);
 }
-import { readJSON, writeJSON } from './persist.svelte';
-import { formatJSON, serializeState } from './serde';
 
 export { defaultState };
 
@@ -316,7 +321,7 @@ const syncManagedTheme = (diagramType: string | undefined): void => {
       return;
     }
     let theme: string;
-    if (config.theme === undefined || config.theme === 'kappa' || config.theme === 'kappa-dark') {
+    if (config.theme === undefined || isKappaThemeName(config.theme)) {
       theme = kappaVariantForMode(siteDark);
     } else if (isManagedTheme(config.theme)) {
       theme = siteDark ? darkVariantOf(defaultTheme) : defaultTheme;

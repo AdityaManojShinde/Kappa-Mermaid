@@ -85,6 +85,16 @@ export class EditorPage {
     return { content: readFileSync(path, 'utf8'), name: download.suggestedFilename() };
   }
 
+  /** Downloads the diagram as a self-contained .html file and returns its name and contents. */
+  async downloadHTML(button = this.page.getByTestId(TID.downloadHTML)) {
+    const downloadPromise = this.page.waitForEvent('download');
+    await button.click();
+    const download = await downloadPromise;
+    const path = await download.path();
+    if (!path) throw new Error('HTML download path not available');
+    return { content: readFileSync(path, 'utf8'), name: download.suggestedFilename() };
+  }
+
   /** Clicks `trigger`, which must open the diagram file picker, and chooses a file in it. */
   async openFile(trigger: Locator, name: string, content: string) {
     const chooserPromise = this.page.waitForEvent('filechooser');
@@ -107,11 +117,11 @@ export class EditorPage {
     return await popup;
   }
 
-  async checkTextInView(text: string) {
+  async checkTextInView(text: string | RegExp) {
     await expect(this.view).toContainText(text);
   }
 
-  async checkTextNotInView(text: string) {
+  async checkTextNotInView(text: string | RegExp) {
     await expect(this.view).not.toContainText(text);
   }
 
@@ -134,11 +144,42 @@ export class EditorPage {
     await this.page.getByRole('tab').getByText(mode).click();
   }
 
-  async checkDocURL(url: string | RegExp) {
-    await expect(this.page.getByTestId(TID.diagramDocumentationButton)).toHaveAttribute(
-      'href',
-      url
+  async openOfflineDocs() {
+    const button = this.page.getByTestId(TID.diagramDocumentationButton);
+    await expect(button).not.toHaveAttribute('href', /.*/);
+    await button.click();
+    const drawer = this.page.getByTestId(TID.offlineDocsDrawer);
+    await expect(drawer).toBeVisible();
+    return drawer;
+  }
+
+  async checkOfflineDoc(buttonLabel: string, drawerHeading: string) {
+    const button = this.page.getByTestId(TID.diagramDocumentationButton);
+    await expect(button).toHaveAttribute(
+      'title',
+      `Open offline syntax reference for ${buttonLabel}`
     );
+    const drawer = await this.openOfflineDocs();
+    await expect(
+      drawer.getByRole('heading', { exact: true, level: 3, name: drawerHeading })
+    ).toBeVisible();
+    await this.page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+  }
+
+  async waitForOfflineReady() {
+    const badge = this.page.getByTestId(TID.offlineStatusBadge);
+    await expect(badge).toBeVisible();
+    await expect(badge).toHaveAttribute('title', /Service Worker: ready/, { timeout: 20_000 });
+    await expect
+      .poll(async () =>
+        this.page.evaluate(async () => {
+          if (!('serviceWorker' in navigator)) return false;
+          const reg = await navigator.serviceWorker.ready;
+          return Boolean(reg.active && navigator.serviceWorker.controller);
+        })
+      )
+      .toBe(true);
   }
 
   async toggleTheme() {
