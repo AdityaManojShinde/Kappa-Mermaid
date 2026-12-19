@@ -1,0 +1,37 @@
+{
+  "01-live-coding-themes": {
+    "durationSec": 5.817,
+    "file": "clips/01-live-coding-themes.mp4",
+    "framesAt60fps": 349,
+    "height": 1080,
+    "width": 1920
+  },
+  "02-v13-engine-ascii": {
+    "durationSec": 5.6,
+    "file": "clips/02-v13-engine-ascii.mp4",
+    "framesAt60fps": 336,
+    "height": 1080,
+    "width": 1920
+  },
+  "03-workspace-disk": {
+    "durationSec": 5.817,
+    "file": "clips/03-workspace-disk.mp4",
+    "framesAt60fps": 349,
+    "height": 1080,
+    "width": 1920
+  },
+  "04-docs-tuner": {
+    "durationSec": 6.983,
+    "file": "clips/04-docs-tuner.mp4",
+    "framesAt60fps": 419,
+    "height": 1080,
+    "width": 1920
+  },
+  "05-offline-exports": {
+    "durationSec": 6.867,
+    "file": "clips/05-offline-exports.mp4",
+    "framesAt60fps": 412,
+    "height": 1080,
+    "width": 1920
+  }
+}

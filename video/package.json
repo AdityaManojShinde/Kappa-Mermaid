@@ -1,0 +1,29 @@
+{
+  "name": "kappa-explainer-video",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "audio": "bun run scripts/generate-audio.ts",
+    "capture": "bun run scripts/capture.ts",
+    "studio": "bunx remotion studio src/index.ts",
+    "typecheck": "bunx tsc --noEmit",
+    "render": "bunx remotion render src/index.ts KappaTeaser out/kappa-explainer.mp4 --codec=h264 --crf=18 --pixel-format=yuv420p",
+    "render:preview": "bun run scripts/make-preview.ts",
+    "build:all": "bun run audio && bun run capture && bun run render && bun run render:preview"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "@remotion/transitions": "^4.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "playwright": "^1.65.1",
+    "typescript": "^5.8.0"
+  }
+}

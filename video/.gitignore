@@ -1,0 +1,5 @@
+node_modules/
+captures/
+.remotion/
+public/clips/
+out/*.tmp.*

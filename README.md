@@ -18,6 +18,20 @@ Forked from [`mermaid-js/mermaid-live-editor`](https://github.com/mermaid-js/mer
 
 ---
 
+## Watch Explainer
+
+<div align="center">
+  <a href="video/out/kappa-explainer.mp4">
+    <img src="video/out/kappa-teaser.webp" alt="Kappa — Offline Mermaid Studio 1080p60 Explainer Preview" width="960" />
+  </a>
+  <p>
+    <a href="video/out/kappa-explainer.mp4"><strong>Watch Full 1080p60 Explainer (MP4)</strong></a> ·
+    <a href="video/README.md">Video Studio &amp; Remotion Pipeline</a>
+  </p>
+</div>
+
+---
+
 ## Screenshots
 
 ### Light & Dark Emerald Studio
